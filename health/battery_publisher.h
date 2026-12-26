@@ -49,6 +49,7 @@ class BatteryPackPublisher {
     uint64_t generation_ = 0;
     size_t previousCount_ = 0;
     bool initialized_ = false;
+    std::optional<std::vector<std::string>> lastTopology_;
     int64_t lastPublishSeconds_ = -1;
 
     bool publish(const std::string& key,
@@ -78,7 +79,9 @@ public:
         const bool clockValid = seconds.has_value();
         if (clockValid) now.tv_sec = *seconds;
 
-        if (clockValid && lastPublishSeconds_ >= 0 &&
+        const auto topology = listBatteries(sysfs);
+        if (topology && lastTopology_ == topology &&
+            clockValid && lastPublishSeconds_ >= 0 &&
             now.tv_sec >= lastPublishSeconds_ &&
             now.tv_sec - lastPublishSeconds_ < 5) {
             return;
@@ -135,7 +138,9 @@ public:
 
             auto put = [&](const std::string& key,
                            const std::string& value) {
-                if (!publish(base + key, value)) ok = false;
+                // Android non-persistent property values are limited to 91 bytes.
+                if (!publish(base + key, value.size() <= 91 ? value : ""))
+                    ok = false;
             };
 
             put("name", pack.name);
@@ -174,10 +179,15 @@ public:
                      std::to_string(packs->size())))
             ok = false;
 
+        if (!publish(std::string(prefix) + "timestamp",
+                     number(seconds)))
+            ok = false;
+
         // Only complete snapshots receive an even generation.
         if (ok && publish(generationKey,
                           std::to_string(generation_))) {
             previousCount_ = packs->size();
+            lastTopology_ = topology;
         }
     }
 };
