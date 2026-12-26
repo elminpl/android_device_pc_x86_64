@@ -1,0 +1,36 @@
+name: Health HAL tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  health-tests:
+    name: Health HAL host tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            libgtest-dev \
+            pkg-config \
+            python3
+
+      - name: Run Health HAL host tests
+        run: python3 health/test_health.py
+
+      - name: Check whitespace
+        run: git show --format= --check HEAD

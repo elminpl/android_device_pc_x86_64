@@ -4,3 +4,6 @@
 # (#284). Without this, enforcing would read no adapter and no battery.
 r_dir_file(hal_health_default, sysfs)
 r_dir_file(hal_health_default, sysfs_batteryinfo)
+
+# Publish individual battery readings for Settings.
+set_prop(hal_health_default, vendor_pc_battery_prop)

@@ -25,9 +25,13 @@
 // instead of charge_* and current_*: Android then sees a battery of a few mAh and no current. They are worked
 // out with the battery's voltage (voltage_now, else voltage_min_design).
 
+#include "battery_pack.h"
+#include "battery_publisher.h"
+
 #include <android-base/file.h>
 #include <android-base/logging.h>
 #include <android-base/parseint.h>
+#include <android-base/properties.h>
 #include <android-base/strings.h>
 #include <android/binder_interface_utils.h>
 #include <health-impl/Health.h>
@@ -51,6 +55,9 @@ using aidl::android::hardware::health::Health;
 using aidl::android::hardware::health::HealthInfo;
 
 namespace {
+
+using pc::health::listBatteries;
+using pc::health::readBatteryPacks;
 
 constexpr char kInstanceName[] = "default";
 constexpr char kPowerSupplies[] = "/sys/class/power_supply";
@@ -143,19 +150,13 @@ public:
     }
 };
 
-std::optional<EnergyTotals> aggregateEnergy(const std::string& base = kPowerSupplies) {
-    std::error_code error;
-    std::vector<std::string> batteries;
-    std::filesystem::directory_iterator it(base, error), end;
-    for (; !error && it != end; it.increment(error)) {
-        const std::string dir = it->path();
-        if (readText(dir + "/type") != "Battery" ||
-            readText(dir + "/scope") == "Device" ||
-            readText(dir + "/present") == "0") continue;
-        batteries.push_back(dir);
-    }
-    if (error || batteries.empty()) return std::nullopt;
-    std::sort(batteries.begin(), batteries.end());
+
+
+std::optional<EnergyTotals> aggregateEnergy(
+        const std::string& base = kPowerSupplies) {
+    auto detected = listBatteries(base);
+    if (!detected || detected->empty()) return std::nullopt;
+    const auto& batteries = *detected;
     EnergyTotals total;
     total.packs = batteries;
     // Bound the totals to keep conversions to nWh and uAh in range.
@@ -225,6 +226,15 @@ void fillFromEnergy(HealthInfo* info) {
 class PcHealth : public Health {
     std::mutex averageMutex_;
     CurrentAverage average_;
+    pc::health::BatteryPackPublisher batteryPublisher_{
+        [](const std::string& key) {
+            return ::android::base::GetProperty(key, "");
+        },
+        [](const std::string& key,
+           const std::string& value) {
+            return ::android::base::SetProperty(key, value);
+        }
+    };
   public:
     using Health::Health;
 
@@ -298,6 +308,7 @@ class PcHealth : public Health {
         info->batteryLevel = std::clamp(info->batteryLevel, 0, 100);
         fillFromEnergy(info);
         std::lock_guard<std::mutex> lock(averageMutex_);
+        batteryPublisher_.update();
         if (auto total = aggregateEnergy(); total && total->packs.size() > 1) {
             info->batteryPresent = true;
             info->batteryLevel = total->level();

@@ -4,10 +4,25 @@ cc_binary {
     name: "android.hardware.health-service.pc",
     relative_install_path: "hw",
     vendor: true,
-    srcs: ["main.cpp"],
+    srcs: ["main.cpp", "battery_pack.cpp"],
     init_rc: ["health-pc.rc"],
     vintf_fragments: ["health-pc.xml"],
     defaults: ["libhealth_aidl_impl_user"],
     static_libs: ["libhealth_aidl_impl"],
     overrides: ["charger"],
+}
+
+cc_test_host {
+    name: "pc-health-test",
+    cpp_std: "c++17",
+    srcs: [
+        "battery_pack.cpp",
+        "battery_pack_test.cpp",
+        "battery_publisher_test.cpp",
+    ],
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+    ],
 }

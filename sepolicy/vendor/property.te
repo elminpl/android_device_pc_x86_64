@@ -50,3 +50,7 @@ get_prop(domain, vendor_pc_gpu_prop)
 vendor_restricted_prop(vendor_pc_display_prop)
 get_prop(system_app, vendor_pc_display_prop)
 get_prop(system_server, vendor_pc_display_prop)
+
+# Individual internal battery readings published by the Health HAL.
+vendor_restricted_prop(vendor_pc_battery_prop)
+get_prop(system_app, vendor_pc_battery_prop)
