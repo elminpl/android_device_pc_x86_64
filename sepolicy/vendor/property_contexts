@@ -91,4 +91,5 @@ vendor.pc.display.vrr_capable u:object_r:vendor_pc_display_prop:s0 exact bool
 # Physical battery readings and snapshot generation.
 vendor.pc.battery.count u:object_r:vendor_pc_battery_prop:s0 exact int
 vendor.pc.battery.generation u:object_r:vendor_pc_battery_prop:s0 exact string
+vendor.pc.battery.timestamp u:object_r:vendor_pc_battery_prop:s0 exact string
 vendor.pc.battery.pack. u:object_r:vendor_pc_battery_prop:s0 prefix string
