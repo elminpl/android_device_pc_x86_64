@@ -92,6 +92,7 @@ TEST_F(BatteryPublisherTest, PublishesTwoBatteries) {
     EXPECT_EQ(get("pack.1.name"), "BAT2");
     EXPECT_EQ(get("pack.0.capacity"), "75");
     EXPECT_EQ(get("generation"), "2");
+    EXPECT_EQ(get("timestamp"), "100");
 }
 
 TEST_F(BatteryPublisherTest, SnapshotGenerationOrder) {
@@ -224,6 +225,18 @@ TEST_F(BatteryPublisherTest, HandlesClockFailure) {
     EXPECT_EQ(get("generation"), "2");
 
     instance->update(root.string());
+    EXPECT_EQ(get("generation"), "4");
+}
+
+TEST_F(BatteryPublisherTest, TopologyChangeBypassesRateLimit) {
+    battery("BAT1");
+    auto instance = publisher();
+    instance->update(root.string());
+    battery("BAT2");
+    seconds = 101;
+    instance->update(root.string());
+    EXPECT_EQ(get("count"), "2");
+    EXPECT_EQ(get("timestamp"), "101");
     EXPECT_EQ(get("generation"), "4");
 }
 
