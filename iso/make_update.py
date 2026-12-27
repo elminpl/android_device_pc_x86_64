@@ -234,9 +234,26 @@ def label_overlay(image, stage, base):
     Without labels a patch's files read as unlabeled, which only works while SELinux is permissive."""
     entries = ['/'] + [f'/{path.relative_to(stage)}' for path in sorted(stage.rglob('*'))]
     labels = read_labels(base, entries)
-    commands = ''.join(f'ea_set "{entry}" security.selinux "{find_label(labels, entry)}"\n' for entry in entries)
-    subprocess.run(['debugfs', '-w', '-f', '-', str(image)], input=commands, capture_output=True, text=True,
-                   check=True)
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmp:
+        commands = []
+        for i, entry in enumerate(entries):
+            label = Path(tmp) / f"label-{i}"
+            label.write_bytes(
+                find_label(labels, entry).encode("utf-8") + bytes([0])
+            )
+            commands.append(
+                f'ea_set -f "{label}" "{entry}" security.selinux'
+            )
+
+        subprocess.run(
+            ['debugfs', '-w', '-f', '-', str(image)],
+            input=chr(10).join(commands) + chr(10),
+            capture_output=True,
+            text=True,
+            check=True,
+        )
 
 
 def grow_past_installer_buffer(image):
@@ -280,7 +297,7 @@ def add_overlay(paths, base, work, removed=()):
     image = work / 'overlay.img'
     # ext4 metadata (inode tables, block bitmaps) grows with the content: a tenth more, plus some room.
     size_kib = (tree_bytes(stage) * 11 // 10 + OVERLAY_SLACK) >> 10
-    subprocess.run(['mke2fs', '-q', '-t', 'ext4', '-O', '^has_journal', '-L', 'pc-patch', '-d', str(stage),
+    subprocess.run(['mke2fs', '-q', '-t', 'ext4', '-b', '4096', '-I', '256', '-O', 'none,ext_attr,dir_index,filetype,extent,sparse_super,large_file,huge_file,uninit_bg,dir_nlink,extra_isize', '-E', 'no_copy_xattrs', '-L', 'pc-patch', '-d', str(stage),
                     str(image), f'{size_kib}K'], check=True)
     grow_past_installer_buffer(image)
     own_overlay(image, stage, base)
